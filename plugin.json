@@ -1,0 +1,16 @@
+{
+  "name": "co-coding",
+  "displayName": "LNT Co-Coding",
+  "version": "1.0.0",
+  "description": "Configurable Co-Coding & Drill workflow for Antigravity: switch code level (Fresher–Senior), guidance depth, drill scope, and Ponytail minimalism via a sidebar UI with token-optimized SessionStart injection.",
+  "author": {
+    "name": "bapp234",
+    "url": "https://github.com/bapp234"
+  },
+  "repository": "https://github.com/bapp234/LNTCOCODING",
+  "suggestedPrompts": [
+    "Mở bảng cấu hình Co-Coding",
+    "Review phần code TODO [Co-Coding] mình vừa viết",
+    "Triển khai tính năng này theo chế độ Co-Coding hiện tại"
+  ]
+}

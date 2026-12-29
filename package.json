@@ -1,0 +1,20 @@
+{
+  "name": "lnt-co-coding",
+  "version": "1.0.0",
+  "description": "Configurable Antigravity Co-Coding plugin with MCP App UI (Level, Guidance, Drill Scope, Ponytail Mode) and token-optimized SessionStart hook.",
+  "type": "module",
+  "private": false,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "install-local": "node scripts/install-local.mjs",
+    "deploy": "npm run build && npm run install-local"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "latest",
+    "@modelcontextprotocol/sdk": "latest",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
