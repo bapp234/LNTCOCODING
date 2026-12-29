@@ -211,4 +211,6 @@ async function init() {
   }
 }
 
-void init();
+void init().catch((err) => {
+  setStatus(`Lỗi khởi tạo UI: ${err instanceof Error ? err.message : String(err)}`, true);
+});
