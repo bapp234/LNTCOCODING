@@ -12,6 +12,7 @@ import {
   loadSettings,
   saveSettings,
 } from './presets.mjs';
+import { syncTargets } from './sync.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(__dirname, '..');
@@ -23,22 +24,22 @@ function readAppHtml() {
   return fs.readFileSync(htmlPath, 'utf8');
 }
 
-function buildPayload(settings) {
+function buildPayload(settings, syncResult = null) {
   const preview = formatPresetPrompt(settings);
   return {
     settings,
     catalog: getCatalog(),
     preview,
     tokens: estimateTokens(preview),
+    syncResult,
   };
 }
 
 const server = new McpServer({
   name: 'co-coding',
-  version: '1.0.0',
+  version: '1.1.0',
 });
 
-// UI Resource (fetched each time the panel opens)
 server.registerResource(
   'co-coding-settings-ui',
   APP_URI,
@@ -59,12 +60,11 @@ server.registerResource(
   })
 );
 
-// Single model-visible tool (also mounted as Side Pane + Sidebar entrypoints)
 server.registerTool(
   'open_co_coding_settings',
   {
     title: 'Co-Coding Settings',
-    description: 'Open the Co-Coding preset panel to configure code level, guidance depth, drill scope, and Ponytail mode.',
+    description: 'Open the Co-Coding preset panel to configure code level, guidance depth, drill scope, Ponytail mode, and Claude/Codex sync.',
     inputSchema: {},
     _meta: {
       ui: { resourceUri: APP_URI },
@@ -91,7 +91,6 @@ server.registerTool(
   }
 );
 
-// App-only tools (visibility: ["app"] => 0 schema tokens sent to model)
 server.registerTool(
   'app_get_settings',
   {
@@ -113,20 +112,23 @@ server.registerTool(
   'app_save_settings',
   {
     title: 'Save Co-Coding settings',
-    description: 'Persist Co-Coding preset settings.',
+    description: 'Persist Co-Coding preset settings and sync Claude Code / Codex.',
     inputSchema: {
       level: z.enum(['fresher', 'junior', 'middle', 'senior']).optional(),
       guidance: z.enum(['detailed', 'easy', 'medium', 'hard', 'expert']).optional(),
       scope: z.enum(['light_single', 'medium_multi', 'full_logic']).optional(),
       ponytail: z.enum(['off', 'lite', 'full', 'ultra']).optional(),
       reviewMode: z.enum(['self_fix', 'allow_assist']).optional(),
+      syncClaude: z.boolean().optional(),
+      syncCodex: z.boolean().optional(),
     },
     _meta: { ui: { visibility: ['app'] } },
   },
   async (args) => {
     const current = loadSettings(pluginRoot);
-    const saved = saveSettings(pluginRoot, { ...current, ...args });
-    const payload = buildPayload(saved);
+    const saved = saveSettings({ ...current, ...args });
+    const syncResult = syncTargets(saved);
+    const payload = buildPayload(saved, syncResult);
     return {
       content: [{ type: 'text', text: 'saved' }],
       structuredContent: payload,
@@ -138,13 +140,14 @@ server.registerTool(
   'app_reset_settings',
   {
     title: 'Reset Co-Coding settings',
-    description: 'Reset Co-Coding preset to defaults.',
+    description: 'Reset Co-Coding preset to defaults and sync targets.',
     inputSchema: {},
     _meta: { ui: { visibility: ['app'] } },
   },
   async () => {
-    const saved = saveSettings(pluginRoot, DEFAULT_SETTINGS);
-    const payload = buildPayload(saved);
+    const saved = saveSettings(DEFAULT_SETTINGS);
+    const syncResult = syncTargets(saved);
+    const payload = buildPayload(saved, syncResult);
     return {
       content: [{ type: 'text', text: 'reset' }],
       structuredContent: payload,

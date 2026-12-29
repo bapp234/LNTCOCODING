@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export const LEVELS = {
@@ -112,6 +113,8 @@ export const DEFAULT_SETTINGS = {
   scope: 'full_logic',
   ponytail: 'lite',
   reviewMode: 'self_fix',
+  syncClaude: true,
+  syncCodex: true,
 };
 
 export function sanitizeSettings(raw) {
@@ -122,29 +125,48 @@ export function sanitizeSettings(raw) {
     scope: Object.hasOwn(DRILL_SCOPES, input.scope) ? input.scope : DEFAULT_SETTINGS.scope,
     ponytail: Object.hasOwn(PONYTAIL_MODES, input.ponytail) ? input.ponytail : DEFAULT_SETTINGS.ponytail,
     reviewMode: Object.hasOwn(REVIEW_MODES, input.reviewMode) ? input.reviewMode : DEFAULT_SETTINGS.reviewMode,
+    syncClaude: typeof input.syncClaude === 'boolean' ? input.syncClaude : DEFAULT_SETTINGS.syncClaude,
+    syncCodex: typeof input.syncCodex === 'boolean' ? input.syncCodex : DEFAULT_SETTINGS.syncCodex,
   };
 }
 
-export function resolveSettingsPath(pluginRoot) {
-  return path.join(pluginRoot, 'settings.json');
-}
-
-export function loadSettings(pluginRoot) {
-  try {
-    const file = resolveSettingsPath(pluginRoot);
-    if (!fs.existsSync(file)) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return sanitizeSettings(parsed);
-  } catch {
-    return { ...DEFAULT_SETTINGS };
+/**
+ * Shared settings path used by Antigravity, Claude Code, and Codex.
+ * Override with CO_CODING_SETTINGS_PATH if needed.
+ */
+export function resolveSharedSettingsPath() {
+  if (process.env.CO_CODING_SETTINGS_PATH) {
+    return path.resolve(process.env.CO_CODING_SETTINGS_PATH);
   }
+  return path.join(os.homedir(), '.co-coding', 'settings.json');
 }
 
-export function saveSettings(pluginRoot, next) {
+export function loadSettings(legacyPluginRoot) {
+  const sharedFile = resolveSharedSettingsPath();
+  try {
+    if (fs.existsSync(sharedFile)) {
+      return sanitizeSettings(JSON.parse(fs.readFileSync(sharedFile, 'utf8')));
+    }
+    // One-time migration from legacy plugin-local settings.json
+    if (legacyPluginRoot) {
+      const legacyFile = path.join(legacyPluginRoot, 'settings.json');
+      if (fs.existsSync(legacyFile)) {
+        const migrated = sanitizeSettings(JSON.parse(fs.readFileSync(legacyFile, 'utf8')));
+        saveSettings(migrated);
+        return migrated;
+      }
+    }
+  } catch {
+    // fall through to defaults
+  }
+  return { ...DEFAULT_SETTINGS };
+}
+
+export function saveSettings(next) {
   const clean = sanitizeSettings(next);
-  const file = resolveSettingsPath(pluginRoot);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(clean, null, 2) + '\n', 'utf8');
+  const sharedFile = resolveSharedSettingsPath();
+  fs.mkdirSync(path.dirname(sharedFile), { recursive: true });
+  fs.writeFileSync(sharedFile, JSON.stringify(clean, null, 2) + '\n', 'utf8');
   return clean;
 }
 

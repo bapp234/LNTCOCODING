@@ -12,6 +12,8 @@ type Settings = {
   scope: string;
   ponytail: string;
   reviewMode: string;
+  syncClaude: boolean;
+  syncCodex: boolean;
 };
 
 type Payload = {
@@ -28,7 +30,7 @@ type Payload = {
 };
 
 const SECTION_META: Array<{
-  key: keyof Settings;
+  key: 'level' | 'guidance' | 'scope' | 'ponytail' | 'reviewMode';
   catalogKey: keyof Payload['catalog'];
   title: string;
   subtitle: string;
@@ -40,7 +42,7 @@ const SECTION_META: Array<{
   { key: 'reviewMode', catalogKey: 'reviewModes', title: 'Chế độ Review', subtitle: 'Cách AI xử lý khi bạn code có lỗi' },
 ];
 
-const app = new App({ name: 'LNT Co-Coding', version: '1.0.0' }, {});
+const app = new App({ name: 'LNT Co-Coding', version: '1.1.0' }, {});
 
 let state: Payload | null = null;
 let saving = false;
@@ -89,7 +91,7 @@ function render() {
       btn.disabled = saving;
       btn.addEventListener('click', () => {
         if (item.id === currentId || saving) return;
-        void updateField(sec.key, item.id);
+        void updatePatch({ [sec.key]: item.id });
       });
       pills.appendChild(btn);
     }
@@ -104,21 +106,54 @@ function render() {
 
     sectionsEl.appendChild(box);
   }
+
+  // Multi-agent sync section (Claude Code + Codex)
+  const syncBox = document.createElement('div');
+  syncBox.className = 'section';
+  syncBox.innerHTML = `<div class="section-head"><span class="section-title">Đồng bộ Claude Code &amp; Codex</span><span class="section-hint">Tắt = gỡ block (0 token)</span></div>`;
+
+  const syncPills = document.createElement('div');
+  syncPills.className = 'pills';
+
+  const claudeBtn = document.createElement('button');
+  claudeBtn.type = 'button';
+  claudeBtn.className = settings.syncClaude ? 'pill active' : 'pill';
+  claudeBtn.textContent = `Claude Code (~/.claude/CLAUDE.md): ${settings.syncClaude ? 'Bật' : 'Tắt'}`;
+  claudeBtn.disabled = saving;
+  claudeBtn.addEventListener('click', () => {
+    if (saving) return;
+    void updatePatch({ syncClaude: !settings.syncClaude });
+  });
+  syncPills.appendChild(claudeBtn);
+
+  const codexBtn = document.createElement('button');
+  codexBtn.type = 'button';
+  codexBtn.className = settings.syncCodex ? 'pill active' : 'pill';
+  codexBtn.textContent = `Codex (~/.codex/AGENTS.md): ${settings.syncCodex ? 'Bật' : 'Tắt'}`;
+  codexBtn.disabled = saving;
+  codexBtn.addEventListener('click', () => {
+    if (saving) return;
+    void updatePatch({ syncCodex: !settings.syncCodex });
+  });
+  syncPills.appendChild(codexBtn);
+
+  syncBox.appendChild(syncPills);
+  sectionsEl.appendChild(syncBox);
 }
 
-async function updateField(key: keyof Settings, value: string) {
+async function updatePatch(patch: Partial<Settings>) {
   if (!state) return;
   saving = true;
-  setStatus('Đang lưu...');
+  setStatus('Đang lưu & đồng bộ...');
   try {
     const res = await app.callServerTool({
       name: 'app_save_settings',
-      arguments: { [key]: value },
+      arguments: patch,
     });
     if (res?.structuredContent) {
       state = res.structuredContent as unknown as Payload;
     }
-    setStatus('Đã lưu preset!');
+    setStatus('Đã lưu & đồng bộ!');
   } catch (err) {
     setStatus(`Lỗi lưu: ${err instanceof Error ? err.message : String(err)}`, true);
   } finally {
@@ -197,7 +232,6 @@ async function init() {
     applyBtn.hidden = false;
   }
 
-  // Fallback fetch if opened without ontoolresult payload
   if (!state) {
     try {
       const res = await app.callServerTool({ name: 'app_get_settings', arguments: {} });
